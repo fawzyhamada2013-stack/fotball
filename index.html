@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fawzy Football - Nations Edition</title>
+    <style>
+        * { user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0; background: #0f172a; color: #fff;
+            font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; min-height: 100vh; overflow: hidden;
+        }
+        #game-container { position: relative; border-radius: 10px; overflow: hidden; background: #166534; }
+        canvas { display: block; background: #166534; }
+        
+        #ui-layer {
+            position: absolute; top: 10px; left: 15px; right: 15px;
+            display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; pointer-events: none; z-index: 5;
+        }
+        .score-board { background: rgba(0, 0, 0, 0.75); padding: 5px 15px; border-radius: 20px; border: 2px solid #fbbf24; }
+
+        #touch-controls {
+            position: absolute; bottom: 15px; left: 0; width: 100%; height: 110px;
+            display: flex; justify-content: space-between; padding: 0 30px; pointer-events: none;
+        }
+        .joystick-zone { width: 100px; height: 100px; background: rgba(255,255,255,0.15); border: 2px dashed rgba(255,255,255,0.4); border-radius: 50%; pointer-events: auto; position: relative; }
+        .joystick-stick { width: 40px; height: 40px; background: #fbbf24; border-radius: 50%; position: absolute; top: 30px; left: 30px; }
+        .buttons-zone { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; pointer-events: auto; }
+        .t-btn {
+            width: 70px; height: 42px; background: rgba(0,0,0,0.6); border: 2px solid #fbbf24;
+            color: #fff; border-radius: 10px; font-weight: bold; font-size: 12px; text-align: center; line-height: 38px; cursor: pointer;
+        }
+        .t-btn:active { background: #fbbf24; color: #0f172a; }
+        
+        #menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.98); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 10; padding: 20px;
+        }
+        .welcome-box { background: rgba(30, 41, 59, 0.9); border: 3px solid #fbbf24; padding: 25px; border-radius: 15px; text-align: center; max-width: 450px; margin-bottom: 15px; width: 100%; }
+        .name-input, .select-input {
+            width: 80%; padding: 10px; font-size: 15px; border: 2px solid #fbbf24; background: #0f172a;
+            color: #fff; border-radius: 8px; text-align: center; margin-top: 12px; outline: none;
+        }
+        .select-input { text-align-last: center; cursor: pointer; }
+        .btn { background: #fbbf24; color: #0f172a; border: none; padding: 12px 40px; font-size: 18px; font-weight: bold; border-radius: 30px; cursor: pointer; margin-top: 15px; transition: 0.2s; }
+        .btn:hover { background: #fff; }
+        .label-text { margin-top: 10px; font-size: 14px; color: #a5f3fc; font-weight: bold; display: block; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-layer">
+        <div class="score-board"><span id="team-a-name">Team A</span>: <span id="score-team-a">0</span></div>
+        <div class="score-board">Time: <span id="game-timer">0'</span></div>
+        <div class="score-board"><span id="team-b-name">Team B</span>: <span id="score-team-b">0</span></div>
+    </div>
+    
+    <div id="touch-controls">
+        <div class="joystick-zone" id="joystick">
+            <div class="joystick-stick" id="stick"></div>
+        </div>
+        <div class="buttons-zone">
+            <div class="t-btn" id="btn-pass">PASS</div>
+            <div class="t-btn" id="btn-shoot">SHOOT</div>
+            <div class="t-btn" id="btn-press">PRESS</div>
+            <div class="t-btn" id="btn-tackle">TACKLE</div>
+        </div>
+    </div>
+    
+    <div id="menu">
+        <div class="welcome-box" id="welcome-content">
+            <h1 style="color: #fbbf24; font-size: 28px; margin: 0 0 10px 0;">⚽ Fawzy Football ⚽</h1>
+            <p style="font-size: 15px; color: #cbd5e1; margin: 0;">Setup your custom offline match:</p>
+            
+            <input type="text" id="username" class="name-input" placeholder="Enter your name..." autocomplete="off">
+            
+            <span class="label-text">Choose Your Team:</span>
+            <select id="user-team-select" class="select-input">
+                <option value="Egypt">Egypt 🇪🇬</option>
+                <option value="England" selected>England 🏴󠁧󠁢󠁥󠁮󠁧󠁿</option>
+                <option value="Brazil">Brazil 🇧🇷</option>
+                <option value="France">France 🇫🇷</option>
+            </select>
+
+            <span class="label-text">Choose Opponent Team:</span>
+            <select id="opp-team-select" class="select-input">
+                <option value="Egypt">Egypt 🇪🇬</option>
+                <option value="England">England 🏴󠁧󠁢󠁥󠁮󠁧󠁿</option>
+                <option value="Brazil" selected>Brazil 🇧🇷</option>
+                <option value="France">France 🇫🇷</option>
+            </select>
+
+            <button class="btn" onclick="processLogin()">Enter</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let gameRunning = false;
+let scoreA = 0, scoreB = 0;
+let gameState = "normal"; 
+let matchMinutes = 0;
+let timerInterval;
+
+const ball = { x: 450, y: 250, vx: 0, vy: 0, radius: 9 };
+
+// قاعدة بيانات الفرق واللاعبين والألوان المخططة
+const teamDatabase = {
+    Egypt: { color: "#dc2626", pattern: "#ffffff", players: ["Ali", "Ehab", "Mostafa", "GK Zaki"] },
+    England: { color: "#ffffff", pattern: "#1e293b", players: ["Sterling", "Kane", "Saka", "GK Pickford"] },
+    Brazil: { color: "#16a34a", pattern: "#eab308", players: ["Ronaldo", "Roberto", "Ronaldinho", "GK Silva"] },
+    France: { color: "#2563eb", pattern: "#ffffff", players: ["Mbappe", "Zidane", "Henry", "GK Lloris"] }
+};
+
+let players = [];
+let chosenUserTeam = "England";
+let chosenOppTeam = "Brazil";
+
+function processLogin() {
+    const inputName = document.getElementById("username").value.trim();
+    if (inputName === "") return;
+    
+    chosenUserTeam = document.getElementById("user-team-select").value;
+    chosenOppTeam = document.getElementById("opp-team-select").value;
+
+    document.getElementById("team-a-name").innerText = chosenUserTeam;
+    document.getElementById("team-b-name").innerText = chosenOppTeam;
+
+    // بناء تشكيلة ميكانيكية ديناميكية للفريقين بناءً على الاختيار
+    const uData = teamDatabase[chosenUserTeam];
+    const oData = teamDatabase[chosenOppTeam];
+
+    players = [
+        // فريق المستخدم (الفريق A)
+        { id: 1, name: inputName, team: "A", x: 280, y: 250, isGK: false, baseColor: uData.color, patternColor: uData.pattern, radius: 15, speed: 3.8, isTackling: false },
+        { id: 2, name: uData.players[0], team: "A", x: 200, y: 130, isGK: false, baseColor: uData.color, patternColor: uData.pattern, radius: 15, speed: 3.0, isTackling: false },
+        { id: 3, name: uData.players[1], team: "A", x: 200, y: 370, isGK: false, baseColor: uData.color, patternColor: uData.pattern, radius: 15, speed: 3.0, isTackling: false },
+        { id: 4, name: uData.players[2], team: "A", x: 380, y: 250, isGK: false, baseColor: uData.color, patternColor: uData.pattern, radius: 15, speed: 3.2, isTackling: false },
+        { id: 5, name: uData.players[3], team: "A", x: 50, y: 250, isGK: true, baseColor: "#ca8a04", patternColor: uData.pattern, radius: 17, speed: 2.5, isTackling: false },
+
+        // فريق الخصم (الفريق B)
+        { id: 6, name: oData.players[0], team: "B", x: 620, y: 250, isGK: false, baseColor: oData.color, patternColor: oData.pattern, radius: 15, speed: 3.2, isTackling: false },
+        { id: 7, name: oData.players[1], team: "B", x: 700, y: 130, isGK: false, baseColor: oData.color, patternColor: oData.pattern, radius: 15, speed: 3.0, isTackling: false },
+        { id: 8, name: oData.players[2], team: "B", x: 700, y: 370, isGK: false, baseColor: oData.color, patternColor: oData.pattern, radius: 15, speed: 3.3, isTackling: false },
+        { id: 9, name: oData.players[3], team: "B", x: 520, y: 250, isGK: false, baseColor: oData.color, patternColor: oData.pattern, radius: 15, speed: 3.1, isTackling: false },
+        { id: 10, name: oData.players[3], team: "B", x: 850, y: 250, isGK: true, baseColor: "#ca8a04", patternColor: oData.pattern, radius: 17, speed: 2.5, isTackling: false }
+    ];
+
+    const box = document.getElementById("welcome-content");
+    box.innerHTML = `
+        <h1 style="color: #fbbf24; font-size: 28px; margin: 0 0 10px 0;">⚽ Fawzy Football ⚽</h1>
+        <p style="font-size: 18px; color: #fff; line-height: 1.6;">
+            Welcome Captain <strong style="color: #fbbf24;">${inputName}</strong> to Fawzy Football application!<br>
+            <span style="font-size: 14px; color: #cbd5e1;">Match Setup: ${chosenUserTeam} vs ${chosenOppTeam} (90 Mins)</span>
+        </p>
+        <button class="btn" onclick="initiateMatch()">Kick Off</button>
+    `;
+}
+
+function initiateMatch() {
+    document.getElementById("menu").style.display = "none";
+    gameRunning = true;
+    resetBall();
+    
+    timerInterval = setInterval(() => {
+        if (gameRunning) {
+            matchMinutes++;
+            document.getElementById("game-timer").innerText = matchMinutes + "'";
+            if (matchMinutes >= 90) {
+                gameRunning = false;
+                clearInterval(timerInterval);
+                alert("Full Time! Final Score - " + chosenUserTeam + ": " + scoreA + " | " + chosenOppTeam + ": " + scoreB);
+            }
+        }
+    }, 1000); 
+
+    gameLoop();
+}
+
+let joyX = 0, joyY = 0;
+const stick = document.getElementById("stick");
+document.getElementById("joystick").addEventListener("touchmove", (e) => {
+    let rect = e.currentTarget.getBoundingClientRect();
+    let touch = e.touches[0];
+    let tx = touch.clientX - rect.left - 50;
+    let ty = touch.clientY - rect.top - 50;
+    let dist = Math.sqrt(tx*tx + ty*ty);
+    if (dist > 40) { tx = (tx/dist)*40; ty = (ty/dist)*40; }
+    stick.style.transform = `translate(${tx}px, ${ty}px)`;
+    joyX = tx / 40; joyY = ty / 40;
+});
+document.getElementById("joystick").addEventListener("touchend", () => {
+    stick.style.transform = "translate(0px, 0px)"; joyX = 0; joyY = 0;
+});
+
+document.getElementById("btn-pass").addEventListener("touchstart", executePass);
+document.getElementById("btn-shoot").addEventListener("touchstart", executeShoot);
+document.getElementById("btn-press").addEventListener("touchstart", () => players[0].speed = 5.5);
+document.getElementById("btn-press").addEventListener("touchend", () => players[0].speed = 3.8);
+document.getElementById("btn-tackle").addEventListener("touchstart", executeTackle);
+
+let keys = {};
+window.addEventListener("keydown", e => { keys[e.code] = true; if(e.code === "KeyX") executeShoot(); if(e.code === "KeyC") executePass(); if(e.code === "KeyV") executeTackle(); });
+window.addEventListener("keyup", e => keys[e.code] = false);
+
+function resetBall() { ball.x = 450; ball.y = 250; ball.vx = 0; ball.vy = 0; gameState = "normal"; }
+
+function executePass() {
+    let fawzy = players[0]; let target = players[1]; 
+    let angle = Math.atan2(target.y - fawzy.y, target.x - fawzy.x);
+    ball.x = fawzy.x + Math.cos(angle)*20; ball.y = fawzy.y + Math.sin(angle)*20;
+    ball.vx = Math.cos(angle) * 7; ball.vy = Math.sin(angle) * 7;
+}
+
+function executeShoot() {
+    if (gameState === "penalty") { 
+        let targetY = 180 + Math.random() * 140; if (Math.random() > 0.85) targetY = 100; 
+        let angle = Math.atan2(targetY - ball.y, 850 - ball.x);
+        ball.vx = Math.cos(angle) * 11; ball.vy = Math.sin(angle) * 11;
+        gameState = "normal"; return;
+    }
+    let accuracyOffset = (Math.random() - 0.5) * 130; 
+    let angle = Math.atan2(250 + accuracyOffset - ball.y, 850 - ball.x);
+    ball.vx = Math.cos(angle) * 10; ball.vy = Math.sin(angle) * 10;
+}
+
+function executeTackle() { players[0].isTackling = true; setTimeout(() => players[0].isTackling = false, 300); }
+
+function triggerPenalty() {
+    gameState = "penalty"; ball.x = 700; ball.y = 250; ball.vx = 0; ball.vy = 0;
+    players[0].x = 650; players[0].y = 250; players[9].x = 850; players[9].y = 250; 
+}
+
+function update() {
+    if (!gameRunning) return;
+    let fawzy = players[0];
+    if (joyX !== 0 || joyY !== 0) { fawzy.x += joyX * fawzy.speed; fawzy.y += joyY * fawzy.speed; }
+    else {
+        if (keys["ArrowUp"] && fawzy.y > 15) fawzy.y -= fawzy.speed;
+        if (keys["ArrowDown"] && fawzy.y < canvas.height - 15) fawzy.y += fawzy.speed;
+        if (keys["ArrowLeft"] && fawzy.x > 15) fawzy.x -= fawzy.speed;
+        if (keys["ArrowRight"] && fawzy.x < canvas.width - 15) fawzy.x += fawzy.speed;
+    }
+
+    if (gameState === "normal") { ball.x += ball.vx; ball.y += ball.vy; ball.vx *= 0.98; ball.vy *= 0.98; }
+    else if (gameState === "penalty") { ball.x += ball.vx; ball.y += ball.vy; }
+
+    players.forEach(p => {
+        if (p.id === 1) return;
+        if (p.isGK) {
+            let targetY = ball.y; if (targetY < 180) targetY = 180; if (targetY > 320) targetY = 320;
+            p.y += (targetY - p.y) * 0.1;
+        } else if (gameState === "normal") {
+            let dx = ball.x - p.x; let dy = ball.y - p.y; let dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist > 25) { p.x += (dx / dist) * p.speed * 0.6; p.y += (dy / dist) * p.speed * 0.6; }
+        }
+        let bDx = ball.x - p.x; let bDy = ball.y - p.y; let bDist = Math.sqrt(bDx*bDx + bDy*bDy);
+        if (bDist < p.radius + ball.radius && gameState === "normal") {
+            let angle = Math.atan2(bDy, bDx); ball.vx = Math.cos(angle) * 6; ball.vy = Math.sin(angle) * 6;
+        }
+    });
+
+    if (fawzy.isTackling) {
+        let opponent = players[5]; let opDx = opponent.x - fawzy.x; let opDy = opponent.y - fawzy.y;
+        if (Math.sqrt(opDx*opDx + opDy*opDy) < 35 && Math.random() > 0.5) { 
+            if (opponent.x > 650 && opponent.y > 150 && opponent.y < 350) { triggerPenalty(); } 
+            else { gameState = "foul"; setTimeout(resetBall, 1000); } 
+        }
+    }
+
+    if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) ball.vy = -ball.vy;
+    if (ball.x < 0) {
+        if (ball.y > 180 && ball.y < 320) { scoreB++; document.getElementById("score-team-b").innerText = scoreB; resetBall(); }
+        else { resetBall(); ball.x = 100; ball.y = 250; } 
+    }
+    if (ball.x > canvas.width) {
+        if (ball.y > 180 && ball.y < 320) { scoreA++; document.getElementById("score-team-a").innerText = scoreA; resetBall(); }
+        else { resetBall(); ball.x = 800; ball.y = 250; } 
+    }
+}
+
+function drawSoccerBallPlayer(x, y, radius, teamColor, patternColor, name, isUser) {
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fillStyle = teamColor; ctx.fill();
+    ctx.strokeStyle = patternColor; ctx.lineWidth = 1; ctx.beginPath(); ctx.fillStyle = patternColor;
+    for (let i = 0; i < 5; i++) {
+        let angle = (Math.PI * 2 / 5) * i - Math.PI / 2;
+        let px = x + Math.cos(angle) * (radius * 0.4); let py = y + Math.sin(angle) * (radius * 0.4);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.strokeStyle = isUser ? "#fbbf24" : "#000"; ctx.lineWidth = isUser ? 3 : 1.5; ctx.stroke(); ctx.restore();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.fillText(name, x, y - radius - 5);
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, canvas.width, canvas.height);
+    ctx.beginPath(); ctx.moveTo(450, 0); ctx.lineTo(450, canvas.height); ctx.stroke();
+    ctx.beginPath(); ctx.arc(450, 250, 60, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 180, 10, 140); ctx.fillRect(canvas.width - 10, 180, 10, 140); 
+
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); ctx.fill();
+    players.forEach(p => drawSoccerBallPlayer(p.x, p.y, p.radius, p.baseColor, p.patternColor, p.name, p.id === 1));
+    
+    if (gameState === "penalty") { ctx.fillStyle = "#fbbf24"; ctx.font = "bold 20px sans-serif"; ctx.fillText("Penalty Kick! Press SHOOT", 450, 100); }
+    if (gameState === "foul") { ctx.fillStyle = "#ef4444"; ctx.font = "bold 20px sans-serif"; ctx.fillText("Foul Detected!", 450, 100); }
+}
+
+function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+</script>
+</body>
+</html>
